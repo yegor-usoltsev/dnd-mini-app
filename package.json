@@ -1,0 +1,21 @@
+{
+  "name": "dnd-mini-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.js",
+    "check": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "grammy": "1.42.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.86.0"
+  }
+}

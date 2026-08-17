@@ -1,0 +1,13 @@
+*
+!.gitignore
+!app.jsx
+!build.js
+!bun.lock
+!coins.js
+!coins.test.js
+!LICENSE
+!package.json
+!README.md
+!styles.css
+!worker.js
+!wrangler.jsonc

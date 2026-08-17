@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dnd-mini-app",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-04-29",
+  "keep_vars": true,
+  "build": {
+    "command": "bun run build",
+    "watch_dir": ["app.jsx", "build.js", "coins.js", "styles.css", "worker.js"],
+  },
+  "kv_namespaces": [{ "binding": "WALLET" }],
+  "observability": {
+    "enabled": true,
+  },
+}
