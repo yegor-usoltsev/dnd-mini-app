@@ -5,12 +5,12 @@ const PROD = { "process.env.NODE_ENV": JSON.stringify("production") };
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 
-const avatar = await Bun.file("wallet.webp").bytes();
+const avatar = await Bun.file("wallet.svg").bytes();
 const ui = await build("app.jsx", {
   define: {
     ...PROD,
     WALLET_AVATAR: JSON.stringify(
-      `data:image/webp;base64,${Buffer.from(avatar).toString("base64")}`,
+      `data:image/svg+xml;base64,${Buffer.from(avatar).toString("base64")}`,
     ),
   },
 });

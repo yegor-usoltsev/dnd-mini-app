@@ -250,5 +250,5 @@ bun run deploy    # выкатить в Cloudflare
 - `worker.js` — единственный Cloudflare Worker: отдаёт HTML мини-аппа, обслуживает API и принимает вебхук Telegram;
 - `coins.js` — вся арифметика монет, общая для сервера и интерфейса;
 - `wallet.js` — операции с кошельком и сокровищами;
-- `app.jsx`, `wallet.webp` и `styles.css` — интерфейс на React, при сборке инлайнится прямо в HTML;
+- `app.jsx`, `wallet.svg` и `styles.css` — интерфейс на React, при сборке инлайнится прямо в HTML;
 - `coins.test.js` и `wallet.test.js` — тесты на размен, форматирование и операции с сокровищами.
