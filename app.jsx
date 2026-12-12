@@ -28,9 +28,21 @@ function App() {
   }, []);
 
   useEffect(() => {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const syncTheme = () => {
+      document.documentElement.dataset.theme =
+        tg?.colorScheme || (systemTheme.matches ? "dark" : "light");
+    };
+    syncTheme();
+    systemTheme.addEventListener("change", syncTheme);
+    tg?.onEvent?.("themeChanged", syncTheme);
     tg?.ready();
     tg?.expand();
     refresh();
+    return () => {
+      systemTheme.removeEventListener("change", syncTheme);
+      tg?.offEvent?.("themeChanged", syncTheme);
+    };
   }, [refresh]);
 
   const openForm = useCallback((type, item) => {
@@ -95,26 +107,20 @@ function App() {
   );
 }
 
-function Heading() {
+function WalletCard({ children }) {
   return (
-    <div className="hero">
-      <img
-        src={WALLET_AVATAR}
-        className="wallet-icon"
-        alt=""
-        width="56"
-        height="56"
-      />
-      <h1 className="hero-label">Кошелёк партии</h1>
-    </div>
+    <section className="card hero">
+      <img src={WALLET_AVATAR} className="wallet-icon" alt="" />
+      <h1>Кошелёк партии</h1>
+      {children}
+    </section>
   );
 }
 
 function LoadingScreen({ error }) {
   return (
     <main className="screen">
-      <Heading />
-      <div className={error ? "alert" : "empty"}>{error || "Загружаем…"}</div>
+      <WalletCard>{error || "Загружаем…"}</WalletCard>
     </main>
   );
 }
@@ -125,12 +131,12 @@ function WalletScreen({ state, openForm, onHistory }) {
 
   return (
     <main className="screen">
-      <section className="card">
-        <Heading />
-        <div className="hero-amount coin-parts">
+      <WalletCard>
+        <div className="balance-label">Доступно</div>
+        <div className="coin-parts">
           {state.balance.parts.length ? (
             state.balance.parts.map((part) => (
-              <span className="coin-part" key={part.code}>
+              <span className="coin-part" data-code={part.code} key={part.code}>
                 {part.count}
                 <span className="coin-part-label">{part.label}</span>
               </span>
@@ -141,20 +147,32 @@ function WalletScreen({ state, openForm, onHistory }) {
         </div>
         <div className="actions two">
           <button className="button primary" onClick={() => openForm("add")}>
-            Добавить
+            <span aria-hidden="true">+</span>Добавить
           </button>
           <button
             className="button secondary"
             disabled={!state.balance.copper}
             onClick={() => openForm("spend")}
           >
-            Потратить
+            <span aria-hidden="true">−</span>Потратить
           </button>
         </div>
-      </section>
+      </WalletCard>
       <section className="card">
         <div className="section-header">
           <h2>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+              strokeLinejoin="round"
+            >
+              <path d="M2 9 7 3H17L22 9 12 21Z M2 9H22 M12 21 8 9 11 3 M12 21 16 9 13 3" />
+            </svg>
             Сокровища <span>{state.items.length}</span>
           </h2>
           <button className="link" onClick={() => openForm("find")}>
@@ -165,6 +183,20 @@ function WalletScreen({ state, openForm, onHistory }) {
           <div className="tx-list">
             {state.items.map((item) => (
               <div className="item-row" key={item.id}>
+                <svg
+                  className="artifact"
+                  aria-hidden="true"
+                  viewBox="0 0 64 60"
+                >
+                  <path fill="#ffcf82" d="M3 21 16 6H47L61 21 32 55Z" />
+                  <path fill="#ac6124" d="M3 21H61L32 55Z" />
+                  <path fill="#f1a438" d="M17 21 26 6H39L47 21 32 55Z" />
+                  <path fill="#ffe2a0" d="M17 21 26 6H39L47 21Z" />
+                  <path fill="#e38b2c" d="M32 55 3 21H17Z" />
+                  <path fill="#c1752e" d="M47 21 39 6H47L61 21Z" />
+                  <path fill="#fff3d5" d="M3 21 16 6 26 6 17 21Z" />
+                  <path fill="#ffd98a" d="M17 21H47L25 37Z" />
+                </svg>
                 <div className="tx-text">
                   <div className="tx-title">{item.name}</div>
                   <div className="tx-meta">
@@ -180,9 +212,9 @@ function WalletScreen({ state, openForm, onHistory }) {
             ))}
           </div>
         ) : null}
-        <div className="hint">
-          {!state.items.length && "Здесь можно хранить находки. "}Монеты
-          поступят после продажи.
+        <div className="hint item-hint">
+          {!state.items.length && "Здесь можно хранить находки. "}Оценка не
+          входит в баланс до продажи.
         </div>
       </section>
       <section className="card">
@@ -487,9 +519,8 @@ function TxRow({ tx, withTime }) {
 
 function Avatar({ name }) {
   const initial = (name || "?").trim().charAt(0).toUpperCase() || "?";
-  const hue = hashHue(name || "");
   return (
-    <div aria-hidden="true" className="avatar" style={{ "--avatar-hue": hue }}>
+    <div aria-hidden="true" className="avatar">
       {initial}
     </div>
   );
@@ -549,14 +580,6 @@ function formatTime(iso) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function hashHue(text) {
-  let hash = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    hash = (hash * 31 + text.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash) % 360;
 }
 
 function newId() {

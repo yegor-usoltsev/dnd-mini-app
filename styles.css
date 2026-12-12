@@ -1,41 +1,35 @@
 :root {
-  --bg: var(--tg-theme-secondary-bg-color, #efeff4);
-  --section-bg: var(
-    --tg-theme-section-bg-color,
-    var(--tg-theme-bg-color, #ffffff)
-  );
-  --text: var(--tg-theme-text-color, #000000);
-  --hint: var(--tg-theme-hint-color, #707579);
-  --section-header: var(--tg-theme-section-header-text-color, #6d6d72);
-  --button: var(--tg-theme-button-color, #007aff);
-  --button-text: var(--tg-theme-button-text-color, #ffffff);
-  --separator: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.18));
-  --field-bg: rgba(120, 120, 128, 0.12);
-  --positive: #34c759;
-  --negative: #ff3b30;
-  --gold: #986a21;
-  color-scheme: light dark;
+  color-scheme: light;
+  --bg: #f6f3ef;
+  --section-bg: #fff;
+  --text: #291f18;
+  --title: #392719;
+  --hint: #716861;
+  --gold: #89551b;
+  --separator: #ebe4dd;
+  --field-bg: #f6f1ec;
+  --positive: #127546;
+  --negative: #bc302c;
+  --tile: #fff7e8;
+  --sale: #f8eee0;
+  --avatar: #f8eee0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: var(--tg-theme-secondary-bg-color, #000000);
-    --section-bg: var(
-      --tg-theme-section-bg-color,
-      var(--tg-theme-bg-color, #1c1c1e)
-    );
-    --text: var(--tg-theme-text-color, #ffffff);
-    --hint: var(--tg-theme-hint-color, #98989e);
-    --section-header: var(--tg-theme-section-header-text-color, #98989e);
-    --separator: var(
-      --tg-theme-section-separator-color,
-      rgba(84, 84, 88, 0.65)
-    );
-    --field-bg: rgba(120, 120, 128, 0.32);
-    --positive: #32d74b;
-    --negative: #ff453a;
-    --gold: #e5b93c;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #100f0f;
+  --section-bg: #201f1f;
+  --text: #fffaf2;
+  --title: #fff2da;
+  --hint: #ada8a3;
+  --gold: #ebbd7d;
+  --separator: #393532;
+  --field-bg: #362f2b;
+  --positive: #44d483;
+  --negative: #ff6762;
+  --tile: #161515;
+  --sale: #ebbd7d15;
+  --avatar: #40372e;
 }
 
 * {
@@ -92,8 +86,8 @@ button:disabled {
 
 .card {
   display: grid;
-  gap: 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 16px 17px;
   background: var(--section-bg);
   border-radius: 20px;
 }
@@ -105,9 +99,18 @@ p {
   overflow-wrap: anywhere;
 }
 
+h1,
 h2 {
-  font-size: 18px;
-  font-weight: 600;
+  font:
+    700 23px/1.3 Georgia,
+    "Times New Roman",
+    serif;
+  color: var(--title);
+}
+h2 svg {
+  margin-right: 8px;
+  vertical-align: -2px;
+  color: var(--gold);
 }
 
 .section-header,
@@ -120,72 +123,130 @@ h2 {
 }
 
 .section-header h2 span {
+  display: inline-block;
+  border-radius: 12px;
+  vertical-align: 3px;
+  text-align: center;
+  min-width: 22px;
+  padding: 2px 6px;
+  font:
+    500 13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  background: var(--field-bg);
   color: var(--hint);
-  font-size: 15px;
-  font-weight: 400;
 }
-
 .item-row {
-  padding: 10px 0;
-  border-bottom: 0.5px solid var(--separator);
+  padding: 12px 0;
+  gap: 12px;
+  flex-wrap: nowrap;
 }
-
+.item-row + .item-row {
+  border-top: 1px solid var(--separator);
+}
 .item-row:first-child {
-  padding-top: 0;
+  padding-top: 2px;
 }
-
+.item-row:last-child,
+.tx-row:last-child {
+  padding-bottom: 2px;
+}
 .item-row .tx-text {
   flex: 1;
 }
-
-.hero {
-  display: grid;
-  gap: 8px;
-  justify-items: center;
-  padding-top: 4px;
+.artifact {
+  flex: none;
+  background: var(--tile);
+  border: 1px solid #c092503b;
+  width: 46px;
+  height: 46px;
+  padding: 7px;
+  border-radius: 14px;
 }
-
-.wallet-icon {
-  border-radius: 50%;
-}
-
-.hero-label {
+.item-row .link {
+  background: var(--sale);
+  border-radius: 20px;
+  padding: 9px 13px;
+  margin: 0;
   font-size: 14px;
-  font-weight: 500;
-  color: var(--hint);
 }
-
-.hero-amount {
-  font-size: 34px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+.item-hint {
+  border-top: 1px solid var(--separator);
+  padding-top: 12px;
 }
-
-.hero-amount .muted {
-  font-size: 22px;
-  color: var(--hint);
+.hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  gap: 8px;
+  padding: 22px 18px 18px;
+  color: #fffaf2;
+  background: #211b18;
 }
-
+.wallet-icon {
+  position: absolute;
+  right: -35px;
+  top: -7px;
+  width: 222px;
+  z-index: -2;
+}
+.hero:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #2f211b, #2b1e18 40%, #2b1e1840 73%, transparent),
+    linear-gradient(0deg, #1e1815, transparent 53%);
+  box-shadow: inset 0 0 0 1px #fcd39d42;
+}
+.hero h1 {
+  color: #fff2da;
+  text-shadow: 0 1px 5px #160e08;
+  font-size: clamp(21px, 6.4vw, 25px);
+  margin-bottom: 17px;
+}
+.balance-label {
+  color: #d5bd9d;
+  font-size: 14px;
+}
 .coin-parts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  justify-content: center;
+  gap: 4px 13px;
+  margin-bottom: 15px;
+  font-size: 32px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-shadow: 0 2px 5px black;
 }
-
+.muted {
+  font-size: 22px;
+}
 .coin-part {
   display: inline-flex;
-  gap: 3px;
+  gap: 5px;
   align-items: baseline;
   overflow-wrap: anywhere;
 }
-
 .coin-part-label {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--gold);
+  font-size: 16px;
+  color: #ffcd77;
+}
+[data-code="sp"] span {
+  color: #d4deeb;
+}
+[data-code="cp"] span {
+  color: #e39b6d;
+}
+[data-code="pp"] span {
+  color: #d0efff;
+}
+[data-code="ep"] span {
+  color: #e2dd9e;
 }
 
 .actions {
@@ -198,7 +259,11 @@ h2 {
 }
 
 .button {
-  min-height: 50px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 12px 8px;
   font-size: 16px;
   font-weight: 600;
@@ -214,8 +279,8 @@ h2 {
 }
 
 .button.primary {
-  color: var(--button-text);
-  background: var(--button);
+  color: #302115;
+  background: linear-gradient(#ffda97, #eab571);
 }
 
 .button.secondary {
@@ -223,13 +288,21 @@ h2 {
   background: var(--field-bg);
 }
 
+.hero .secondary {
+  background: #362c27dc;
+  box-shadow: inset 0 0 0 1px #e5ba7c61;
+  color: #fffaf2;
+}
+.button span {
+  font: 22px/1 Arial;
+}
 .link {
   justify-self: center;
   padding: 8px;
   margin: -4px -8px;
   font-size: 15px;
   font-weight: 500;
-  color: var(--tg-theme-link-color, var(--button));
+  color: var(--gold);
   background: none;
   border: none;
 }
@@ -248,7 +321,7 @@ h2 {
   padding: 12px 0 4px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--section-header);
+  color: var(--hint);
 }
 
 .tx-group:first-child .tx-day {
@@ -260,7 +333,7 @@ h2 {
   grid-template-columns: 36px minmax(0, 1fr) fit-content(40%);
   gap: 12px;
   align-items: center;
-  padding: 10px 0;
+  padding: 12px 0;
   border-top: 0.5px solid var(--separator);
 }
 
@@ -275,14 +348,14 @@ h2 {
 }
 
 .tx-title {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .tx-meta {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 13px;
   color: var(--hint);
   overflow-wrap: anywhere;
@@ -317,8 +390,8 @@ h2 {
   height: 36px;
   font-size: 14px;
   font-weight: 700;
-  color: white;
-  background: hsl(var(--avatar-hue, 210), 60%, 52%);
+  color: var(--gold);
+  background: var(--avatar);
   border-radius: 50%;
 }
 
@@ -396,11 +469,11 @@ h2 {
 
 .coin-field input:focus,
 .field input:focus {
-  box-shadow: 0 0 0 2px var(--button);
+  box-shadow: 0 0 0 2px var(--gold);
 }
 
 .hint {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--hint);
 }
 
@@ -411,6 +484,25 @@ h2 {
   color: var(--negative);
   background: color-mix(in srgb, var(--negative) 12%, transparent);
   border-radius: 10px;
+}
+
+@media (max-width: 360px) {
+  .hero {
+    padding-inline: 14px;
+  }
+  .wallet-icon {
+    right: -61px;
+  }
+  .button {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .section-header h2 {
+    font-size: 20px;
+  }
+  .item-row {
+    gap: 8px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
