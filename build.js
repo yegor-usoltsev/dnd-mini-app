@@ -5,7 +5,15 @@ const PROD = { "process.env.NODE_ENV": JSON.stringify("production") };
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 
-const ui = await build("app.jsx");
+const avatar = await Bun.file("wallet.webp").bytes();
+const ui = await build("app.jsx", {
+  define: {
+    ...PROD,
+    WALLET_AVATAR: JSON.stringify(
+      `data:image/webp;base64,${Buffer.from(avatar).toString("base64")}`,
+    ),
+  },
+});
 const js = escapeInline(await textOf(ui, ".js"), "script");
 const css = escapeInline(await textOf(ui, ".css"), "style");
 

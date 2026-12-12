@@ -1,17 +1,14 @@
 import { Bot, InlineKeyboard, webhookCallback } from "grammy";
+import { applyTransaction, transactionTitle } from "./wallet.js";
 import { appHtml } from "./app-html.js";
 import {
   enabledCodes,
   formatCoins,
   formatEnteredCoins,
-  sanitizeCoins,
   splitCoins,
-  toCopper,
 } from "./coins.js";
 
 const RECENT_LIMIT = 8;
-const MAX_TX = 200;
-const MAX_COMMENT = 120;
 const WALLET_KEY = "wallet:v1";
 const BOT_INFO_KEY = "bot:info:v1";
 
@@ -90,7 +87,7 @@ function setupBot(bot, env, origin) {
   bot.command("wallet", async (ctx) => {
     const wallet = await loadWallet(env);
     return ctx.reply(
-      `👛 В кошельке: ${formatCoins(wallet.copper, getEnabled(env))}`,
+      `👛 В кошельке: ${formatCoins(wallet.copper, getEnabled(env))}\n💎 Сокровищ: ${wallet.items.length}`,
     );
   });
 }
@@ -105,7 +102,7 @@ function canAccess(ctx, env) {
 }
 
 function sendOpenApp(ctx, env, origin) {
-  const text = "Открой кошелёк партии, чтобы добавить или потратить монеты.";
+  const text = "Открой кошелёк партии, чтобы управлять монетами и сокровищами.";
   if (ctx.chat?.type === "private") {
     return ctx.reply(text, {
       reply_markup: new InlineKeyboard().webApp(
@@ -167,77 +164,20 @@ async function handleApi(request, env, ctx, url) {
 }
 
 async function saveTransaction(env, ctx, body, me) {
-  const enabled = getEnabled(env);
-  const parsed = parseTransaction(body, me, enabled);
-  if (parsed.error) {
-    return jsonResponse({ ok: false, error: parsed.error }, 400);
+  const result = applyTransaction(
+    await loadWallet(env),
+    body,
+    me,
+    getEnabled(env),
+  );
+  if (result.error) {
+    return jsonResponse({ ok: false, error: result.error }, 400);
   }
-
-  // Чтение — изменение — запись. У Workers KV нет compare-and-swap, поэтому
-  // две операции, поданные в одну и ту же долю секунды, могут наложиться друг
-  // на друга. Повтор одного и того же запроса безопасен: он отсеивается по
-  // requestId ниже. Подробности — в README, раздел «Как хранятся монеты».
-  const wallet = await loadWallet(env);
-
-  const already = wallet.txs.find((tx) => tx.requestId === parsed.requestId);
-  if (already) {
-    return jsonResponse(buildState(env, me, wallet));
+  if (result.tx) {
+    await env.WALLET.put(WALLET_KEY, JSON.stringify(result.wallet));
+    ctx.waitUntil(sendNotification(env, result.tx).catch(() => {}));
   }
-
-  if (parsed.type === "spend" && parsed.copper > wallet.copper) {
-    return jsonResponse(
-      {
-        ok: false,
-        error: `В кошельке столько нет — только ${formatCoins(wallet.copper, enabled)}`,
-      },
-      400,
-    );
-  }
-
-  const copper =
-    wallet.copper + (parsed.type === "add" ? parsed.copper : -parsed.copper);
-  const tx = {
-    id: crypto.randomUUID(),
-    requestId: parsed.requestId,
-    userId: me.id,
-    displayName: me.name,
-    type: parsed.type,
-    coins: parsed.coins,
-    copper: parsed.copper,
-    comment: parsed.comment,
-    createdAt: new Date().toISOString(),
-    balanceAfter: copper,
-  };
-
-  // Баланс хранится отдельным числом и не пересчитывается из истории,
-  // поэтому обрезка старых записей его не искажает.
-  const next = { copper, txs: [...wallet.txs, tx].slice(-MAX_TX) };
-  await env.WALLET.put(WALLET_KEY, JSON.stringify(next));
-
-  ctx.waitUntil(sendNotification(env, tx).catch(() => {}));
-  return jsonResponse(buildState(env, me, next));
-}
-
-function parseTransaction(body, me, enabled) {
-  const type = body.type === "spend" ? "spend" : "add";
-  const comment = String(body.comment || "")
-    .trim()
-    .slice(0, MAX_COMMENT);
-  const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 64);
-  const coins = sanitizeCoins(body.coins, enabled);
-
-  if (!coins) {
-    return { error: "Монеты введены неверно" };
-  }
-  const copper = toCopper(coins);
-  if (copper <= 0) {
-    return { error: "Укажи хотя бы одну монету" };
-  }
-  if (!comment) {
-    return { error: "Напиши, за что монеты" };
-  }
-
-  return { type, coins, copper, comment, requestId, userId: me.id };
+  return jsonResponse(buildState(env, me, result.wallet));
 }
 
 function buildState(env, me, wallet) {
@@ -250,6 +190,7 @@ function buildState(env, me, wallet) {
       copper: wallet.copper,
       parts: splitCoins(wallet.copper, enabled),
     },
+    items: wallet.items,
     recent: [...wallet.txs].slice(-RECENT_LIMIT).reverse().map(toPublicTx),
     total: wallet.txs.length,
   };
@@ -262,6 +203,7 @@ function toPublicTx(tx) {
     displayName: tx.displayName,
     type: tx.type,
     coins: tx.coins,
+    estimate: tx.estimate,
     copper: tx.copper,
     comment: tx.comment,
     createdAt: tx.createdAt,
@@ -275,6 +217,7 @@ async function loadWallet(env) {
   const stored = await env.WALLET.get(WALLET_KEY, "json");
   return {
     copper: Math.max(0, Math.trunc(Number(stored?.copper)) || 0),
+    items: Array.isArray(stored?.items) ? stored.items : [],
     txs: Array.isArray(stored?.txs) ? stored.txs : [],
   };
 }
@@ -302,16 +245,23 @@ function getEnabled(env) {
 
 async function sendNotification(env, tx) {
   const enabled = getEnabled(env);
-  // Глагола нет намеренно: в русском он изменяется по роду («добавил» /
-  // «добавила»), а Telegram пол не сообщает. Имя, знак и сумма понятны и так.
-  const emoji = tx.type === "add" ? "🪙" : "💰";
-  const sign = tx.type === "add" ? "+" : "−";
-  // Сумма показывается ровно теми монетами, какими её ввели, а остаток
-  // кошелька — уже разменянным по активным номиналам.
-  const amount = `${sign}${formatEnteredCoins(tx.coins)}`;
+  const emoji = {
+    add: "🪙",
+    spend: "💰",
+    find: "💎",
+    sell: "🪙",
+    remove: "🎒",
+  }[tx.type];
+  const amount =
+    tx.type === "find"
+      ? formatEnteredCoins(tx.estimate, "") &&
+        `Оценка: ${formatEnteredCoins(tx.estimate)}`
+      : tx.type === "remove"
+        ? ""
+        : (tx.type === "spend" ? "−" : "+") + formatEnteredCoins(tx.coins);
   const text = [
-    `${emoji} *${escapeMarkdown(tx.displayName)}* · ${escapeMarkdown(amount)}`,
-    escapeMarkdown(tx.comment),
+    `${emoji} *${escapeMarkdown(tx.displayName)}*${amount ? " · " + escapeMarkdown(amount) : ""}`,
+    escapeMarkdown(transactionTitle(tx)),
     "",
     `👛 В кошельке: *${escapeMarkdown(formatCoins(tx.balanceAfter, enabled))}*`,
   ].join("\n");

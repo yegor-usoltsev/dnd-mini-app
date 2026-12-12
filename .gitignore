@@ -11,3 +11,8 @@
 !styles.css
 !worker.js
 !wrangler.jsonc
+!wallet.js
+!wallet.test.js
+!wallet.webp
+!AGENTS.md
+!CLAUDE.md

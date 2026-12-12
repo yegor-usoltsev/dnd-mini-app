@@ -7,6 +7,7 @@ import {
   parseCount,
   toCopper,
 } from "./coins.js";
+import { transactionTitle } from "./wallet.js";
 import "./styles.css";
 
 const tg = typeof window === "undefined" ? null : window.Telegram?.WebApp;
@@ -32,9 +33,9 @@ function App() {
     refresh();
   }, [refresh]);
 
-  const openForm = useCallback((type) => {
+  const openForm = useCallback((type, item) => {
     setError("");
-    setDraft(emptyDraft(type));
+    setDraft({ type, item, coins: {}, comment: "", requestId: newId() });
     setScreen("form");
   }, []);
 
@@ -47,6 +48,7 @@ function App() {
     setError("");
     const result = await callApi("/api/transaction", {
       type: formDraft.type,
+      itemId: formDraft.item?.id,
       coins: formDraft.coins,
       comment: formDraft.comment.trim(),
       requestId: formDraft.requestId,
@@ -86,66 +88,112 @@ function App() {
 
   return (
     <WalletScreen
-      error={error}
-      onAdd={() => openForm("add")}
+      openForm={openForm}
       onHistory={() => setScreen("history")}
-      onSpend={() => openForm("spend")}
       state={state}
     />
+  );
+}
+
+function Heading() {
+  return (
+    <div className="hero">
+      <img
+        src={WALLET_AVATAR}
+        className="wallet-icon"
+        alt=""
+        width="56"
+        height="56"
+      />
+      <h1 className="hero-label">Кошелёк партии</h1>
+    </div>
   );
 }
 
 function LoadingScreen({ error }) {
   return (
     <main className="screen">
-      <section className="card">
-        <div className="hero">
-          <div className="hero-emoji">👛</div>
-          <div className="hero-label">Кошелёк партии</div>
-          <div className="hero-amount muted">…</div>
-        </div>
-      </section>
-      {error ? <div className="alert">{error}</div> : null}
+      <Heading />
+      <div className={error ? "alert" : "empty"}>{error || "Загружаем…"}</div>
     </main>
   );
 }
 
-function WalletScreen({ state, error, onAdd, onSpend, onHistory }) {
+function WalletScreen({ state, openForm, onHistory }) {
   useTelegramMainButton(null);
   useTelegramBackButton(null);
-
-  const empty = state.balance.copper === 0;
 
   return (
     <main className="screen">
       <section className="card">
-        <div className="hero">
-          <div className="hero-emoji">👛</div>
-          <div className="hero-label">Кошелёк партии</div>
-          <div className={`hero-amount ${empty ? "muted" : ""}`}>
-            {empty ? "Кошелёк пуст" : <CoinParts parts={state.balance.parts} />}
-          </div>
+        <Heading />
+        <div className="hero-amount coin-parts">
+          {state.balance.parts.length ? (
+            state.balance.parts.map((part) => (
+              <span className="coin-part" key={part.code}>
+                {part.count}
+                <span className="coin-part-label">{part.label}</span>
+              </span>
+            ))
+          ) : (
+            <span className="muted">Кошелёк пуст</span>
+          )}
         </div>
-
         <div className="actions two">
-          <button className="button primary" onClick={onAdd} type="button">
+          <button className="button primary" onClick={() => openForm("add")}>
             Добавить
           </button>
           <button
             className="button secondary"
-            disabled={empty}
-            onClick={onSpend}
-            type="button"
+            disabled={!state.balance.copper}
+            onClick={() => openForm("spend")}
           >
             Потратить
           </button>
         </div>
       </section>
-
-      {error ? <div className="alert">{error}</div> : null}
-
       <section className="card">
-        <div className="section-header">Последние операции</div>
+        <div className="section-header">
+          <h2>
+            Сокровища <span>{state.items.length}</span>
+          </h2>
+          <button className="link" onClick={() => openForm("find")}>
+            Добавить
+          </button>
+        </div>
+        {state.items.length ? (
+          <div className="tx-list">
+            {state.items.map((item) => (
+              <div className="item-row" key={item.id}>
+                <div className="tx-text">
+                  <div className="tx-title">{item.name}</div>
+                  <div className="tx-meta">
+                    {toCopper(item.estimate)
+                      ? "Оценка: " + formatEnteredCoins(item.estimate)
+                      : "Без оценки"}
+                  </div>
+                </div>
+                <button className="link" onClick={() => openForm("sell", item)}>
+                  Продать
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div className="hint">
+          {!state.items.length && "Здесь можно хранить находки. "}Монеты
+          поступят после продажи.
+        </div>
+      </section>
+      <section className="card">
+        <div className="section-header">
+          <h2>Операции</h2>
+          {state.total > 0 && (
+            <button className="link" onClick={onHistory}>
+              Все операции
+            </button>
+          )}
+        </div>
         {state.recent.length ? (
           <div className="tx-list">
             {state.recent.map((tx) => (
@@ -153,13 +201,8 @@ function WalletScreen({ state, error, onAdd, onSpend, onHistory }) {
             ))}
           </div>
         ) : (
-          <div className="empty">Пока ничего не происходило</div>
+          <div className="empty">Пока нет операций</div>
         )}
-        {state.total > state.recent.length ? (
-          <button className="link" onClick={onHistory} type="button">
-            Все операции
-          </button>
-        ) : null}
       </section>
     </main>
   );
@@ -177,13 +220,24 @@ function FormScreen({
   const [saving, setSaving] = useState(false);
 
   const spending = draft.type === "spend";
+  const finding = draft.type === "find";
+  const selling = draft.type === "sell";
+  const removing = draft.type === "remove";
   const coins = readDraftCoins(draft, state.enabled);
   const copper = coins && toCopper(coins);
-  const enough =
-    !spending || (coins !== null && copper <= state.balance.copper);
+  const enough = !spending || copper <= state.balance.copper;
   const valid =
-    coins !== null && copper > 0 && Boolean(draft.comment.trim()) && enough;
-  const actionLabel = spending ? "Потратить" : "Добавить";
+    coins !== null &&
+    (finding || removing || copper > 0) &&
+    (draft.item || Boolean(draft.comment.trim())) &&
+    enough;
+  const actionLabel = {
+    spend: "Потратить",
+    add: "Добавить",
+    find: "Добавить сокровище",
+    sell: "Продать",
+    remove: "Убрать без продажи",
+  }[draft.type];
 
   const update = (patch) => {
     setError("");
@@ -207,98 +261,134 @@ function FormScreen({
     onClick: handleSave,
     enabled: valid && !saving,
   });
-  useTelegramBackButton(onCancel);
+  useTelegramBackButton(saving ? null : onCancel);
 
   const rest = spending ? state.balance.copper - (copper || 0) : null;
 
   return (
     <main className="screen">
       <section className="card">
-        <div className="section-header">
-          {spending ? "Потратить монеты" : "Добавить монеты"}
-        </div>
-
-        <div className="coin-inputs">
-          {state.enabled.map((code) => {
-            const denom = DENOMS.find((d) => d.code === code);
-            return (
-              <label className="coin-field" key={code}>
-                <span className="coin-label">
-                  <span className="coin-short">{denom.label}</span>
-                  <span className="coin-name">{denom.name}</span>
-                </span>
+        <h2>
+          {draft.item
+            ? draft.item.name
+            : finding
+              ? actionLabel
+              : actionLabel + " монеты"}
+        </h2>
+        {removing ? (
+          <p>Убрать предмет из сокровищ? Монеты в кошелёк не поступят.</p>
+        ) : (
+          <>
+            {!draft.item && (
+              <label className="field">
+                {finding
+                  ? "Название"
+                  : spending
+                    ? "На что потратили?"
+                    : "Откуда монеты?"}
                 <input
                   autoComplete="off"
-                  inputMode="numeric"
-                  onChange={(e) =>
-                    update({
-                      coins: { ...draft.coins, [code]: e.target.value },
-                    })
+                  maxLength={120}
+                  disabled={saving}
+                  onChange={(e) => update({ comment: e.target.value })}
+                  placeholder={
+                    finding
+                      ? "Рубиновый перстень"
+                      : spending
+                        ? "Зелья лечения"
+                        : "Награда за контракт"
                   }
-                  placeholder="0"
-                  type="text"
-                  value={draft.coins[code] || ""}
+                  value={draft.comment}
                 />
               </label>
-            );
-          })}
-        </div>
+            )}
+            {selling && (
+              <p className="hint">
+                Оценка: {formatEnteredCoins(draft.item.estimate, "неизвестна")}.
+                В кошелёк поступит только цена продажи.
+              </p>
+            )}
+            <div className="field">
+              {finding
+                ? "Оценка · необязательно"
+                : selling
+                  ? "Цена продажи"
+                  : "Сумма"}
+            </div>
+            <div className="coin-inputs">
+              {state.enabled.map((code) => {
+                const denom = DENOMS.find((d) => d.code === code);
+                return (
+                  <label className="coin-field" key={code}>
+                    <span className="coin-label">
+                      <span className="coin-short">{denom.label}</span>
+                      <span className="coin-name">{denom.name}</span>
+                    </span>
+                    <input
+                      autoComplete="off"
+                      inputMode="numeric"
+                      disabled={saving}
+                      onChange={(e) =>
+                        update({
+                          coins: { ...draft.coins, [code]: e.target.value },
+                        })
+                      }
+                      placeholder="0"
+                      type="text"
+                      value={draft.coins[code] || ""}
+                    />
+                  </label>
+                );
+              })}
+            </div>
 
-        <label className="field">
-          <span className="field-label">Зачем?</span>
-          <input
-            autoComplete="off"
-            maxLength={120}
-            onChange={(e) => update({ comment: e.target.value })}
-            placeholder={spending ? "Зелья лечения" : "Награда за контракт"}
-            type="text"
-            value={draft.comment}
-          />
-        </label>
-
-        <div className="preview">
-          <span className="preview-icon">{spending ? "💰" : "🪙"}</span>
-          <span>
-            <span className={spending ? "negative" : "positive"}>
-              {previewAmount(coins, spending)}
-            </span>
-            {draft.comment.trim() ? ` · ${draft.comment.trim()}` : ""}
-          </span>
-        </div>
-
-        {spending && enough && copper > 0 ? (
-          <div className="hint">
-            Останется: {formatCoins(rest, state.enabled, "пусто")}
-          </div>
-        ) : null}
-        {spending && !enough ? (
-          <div className="alert">
-            В кошельке столько нет — только{" "}
-            {formatCoins(state.balance.copper, state.enabled)}
-          </div>
-        ) : null}
-
-        {error ? <div className="alert">{error}</div> : null}
-
-        {tg ? null : (
-          <div className="actions">
-            <button
-              className="button primary"
-              disabled={!valid || saving}
-              onClick={handleSave}
-              type="button"
-            >
-              {saving ? "Сохраняем…" : actionLabel}
-            </button>
-            <button
-              className="button secondary"
-              onClick={onCancel}
-              type="button"
-            >
-              Отмена
-            </button>
-          </div>
+            {coins === null ? (
+              <div className="alert">Введи целые числа от 0 до 999 999 999</div>
+            ) : finding ? (
+              <p className="hint">
+                Оценка не пополнит кошелёк. При продаже укажи, сколько заплатил
+                торговец.
+              </p>
+            ) : (
+              <div className={spending ? "negative" : "positive"}>
+                {previewAmount(coins, spending)}
+              </div>
+            )}
+            {spending && enough && copper > 0 ? (
+              <div className="hint">
+                Останется: {formatCoins(rest, state.enabled, "пусто")}
+              </div>
+            ) : null}
+            {spending && !enough ? (
+              <div className="alert">
+                В кошельке столько нет — только{" "}
+                {formatCoins(state.balance.copper, state.enabled)}
+              </div>
+            ) : null}
+          </>
         )}
+        {error && <div className="alert">{error}</div>}
+        {!tg?.initData && (
+          <button
+            className="button primary"
+            disabled={!valid || saving}
+            onClick={handleSave}
+          >
+            {saving ? "Сохраняем…" : actionLabel}
+          </button>
+        )}
+        {selling && (
+          <button
+            className="link danger"
+            disabled={saving}
+            onClick={() => update({ type: "remove", coins: {} })}
+          >
+            Убрать без продажи…
+          </button>
+        )}
+        <button className="link" disabled={saving} onClick={onCancel}>
+          Отмена
+        </button>
       </section>
     </main>
   );
@@ -331,7 +421,7 @@ function HistoryScreen({ onBack }) {
   return (
     <main className="screen">
       <section className="card">
-        <div className="section-header">Все операции</div>
+        <h2>Все операции</h2>
         {error ? <div className="alert">{error}</div> : null}
         {history === null && !error ? (
           <div className="empty">Загружаем…</div>
@@ -353,7 +443,7 @@ function HistoryScreen({ onBack }) {
         ) : null}
       </section>
 
-      {tg ? null : (
+      {tg?.initData ? null : (
         <div className="actions">
           <button className="button secondary" onClick={onBack} type="button">
             Назад
@@ -366,38 +456,32 @@ function HistoryScreen({ onBack }) {
 
 function TxRow({ tx, withTime }) {
   const spending = tx.type === "spend";
-  const amount = `${spending ? "−" : "+"}${formatEnteredCoins(tx.coins)}`;
-  const meta = [
-    tx.comment,
-    withTime ? formatTime(tx.createdAt) : formatDay(tx.createdAt),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
+  const amount =
+    tx.type === "find"
+      ? toCopper(tx.estimate)
+        ? "≈ " + formatEnteredCoins(tx.estimate)
+        : ""
+      : tx.type === "remove"
+        ? ""
+        : (spending ? "−" : "+") + formatEnteredCoins(tx.coins);
   return (
     <div className="tx-row">
       <Avatar name={tx.displayName} />
       <div className="tx-text">
-        <div className="tx-title">{tx.displayName}</div>
-        <div className="tx-meta">{meta}</div>
+        <div className="tx-title">{transactionTitle(tx)}</div>
+        <div className="tx-meta">
+          {tx.displayName} ·{" "}
+          {withTime ? formatTime(tx.createdAt) : formatDay(tx.createdAt)}
+        </div>
       </div>
-      <div className={`tx-amount ${spending ? "negative" : "positive"}`}>
-        {amount}
-      </div>
+      {amount && (
+        <strong
+          className={`tx-amount ${tx.type === "find" ? "estimate" : spending ? "negative" : "positive"}`}
+        >
+          {amount}
+        </strong>
+      )}
     </div>
-  );
-}
-
-function CoinParts({ parts }) {
-  return (
-    <span className="coin-parts">
-      {parts.map((part) => (
-        <span className="coin-part" key={part.code}>
-          {part.count}
-          <span className="coin-part-label">{part.label}</span>
-        </span>
-      ))}
-    </span>
   );
 }
 
@@ -413,11 +497,6 @@ function Avatar({ name }) {
 
 // --- Данные и формат --------------------------------------------------------
 
-function emptyDraft(type) {
-  return { type, coins: {}, comment: "", requestId: newId() };
-}
-
-// Монеты из полей формы; null — если в каком-то поле мусор.
 function readDraftCoins(draft, enabled) {
   const coins = {};
   for (const code of enabled) {

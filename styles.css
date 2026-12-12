@@ -13,7 +13,7 @@
   --field-bg: rgba(120, 120, 128, 0.12);
   --positive: #34c759;
   --negative: #ff3b30;
-  --gold: #c8992a;
+  --gold: #986a21;
   color-scheme: light dark;
 }
 
@@ -82,6 +82,7 @@ button:disabled {
 
 .screen {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   width: min(560px, 100%);
   padding: max(12px, env(safe-area-inset-top)) 12px
@@ -94,29 +95,58 @@ button:disabled {
   gap: 14px;
   padding: 16px;
   background: var(--section-bg);
-  border-radius: 14px;
+  border-radius: 20px;
 }
 
-.section-header {
-  font-size: 13px;
+h1,
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 18px;
   font-weight: 600;
-  color: var(--section-header);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
-/* Кошелёк */
+.section-header,
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.section-header h2 span {
+  color: var(--hint);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.item-row {
+  padding: 10px 0;
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.item-row:first-child {
+  padding-top: 0;
+}
+
+.item-row .tx-text {
+  flex: 1;
+}
 
 .hero {
   display: grid;
-  gap: 6px;
-  padding: 8px 8px 4px;
-  text-align: center;
+  gap: 8px;
+  justify-items: center;
+  padding-top: 4px;
 }
 
-.hero-emoji {
-  font-size: 40px;
-  line-height: 1;
+.wallet-icon {
+  border-radius: 50%;
 }
 
 .hero-label {
@@ -133,7 +163,7 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
-.hero-amount.muted {
+.hero-amount .muted {
   font-size: 22px;
   color: var(--hint);
 }
@@ -149,7 +179,7 @@ button:disabled {
   display: inline-flex;
   gap: 3px;
   align-items: baseline;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .coin-part-label {
@@ -169,11 +199,11 @@ button:disabled {
 
 .button {
   min-height: 50px;
-  padding: 12px 16px;
+  padding: 12px 8px;
   font-size: 16px;
   font-weight: 600;
   border: none;
-  border-radius: 12px;
+  border-radius: 25px;
   transition:
     opacity 0.15s,
     transform 0.05s;
@@ -195,10 +225,11 @@ button:disabled {
 
 .link {
   justify-self: center;
-  padding: 4px 8px;
+  padding: 8px;
+  margin: -4px -8px;
   font-size: 15px;
   font-weight: 500;
-  color: var(--button);
+  color: var(--tg-theme-link-color, var(--button));
   background: none;
   border: none;
 }
@@ -226,7 +257,7 @@ button:disabled {
 
 .tx-row {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 36px minmax(0, 1fr) fit-content(40%);
   gap: 12px;
   align-items: center;
   padding: 10px 0;
@@ -261,14 +292,20 @@ button:disabled {
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.estimate {
+  color: var(--hint);
 }
 
 .positive {
   color: var(--positive);
 }
 
-.negative {
+.negative,
+.link.danger {
   color: var(--negative);
 }
 
@@ -346,13 +383,6 @@ button:disabled {
   gap: 6px;
 }
 
-.field-label {
-  padding-left: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--hint);
-}
-
 .field input {
   width: 100%;
   padding: 13px 14px;
@@ -369,26 +399,7 @@ button:disabled {
   box-shadow: 0 0 0 2px var(--button);
 }
 
-.preview {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  font-size: 15px;
-  line-height: 1.4;
-  background: var(--field-bg);
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-}
-
-.preview-icon {
-  flex-shrink: 0;
-  font-size: 18px;
-  line-height: 1.2;
-}
-
 .hint {
-  padding-left: 4px;
   font-size: 14px;
   color: var(--hint);
 }
