@@ -33,8 +33,6 @@ export default {
   },
 };
 
-// --- Telegram-бот -----------------------------------------------------------
-
 async function handleWebhook(request, env, origin) {
   if (
     request.headers.get("X-Telegram-Bot-Api-Secret-Token") !==
@@ -125,8 +123,6 @@ function getBotStartUrl(ctx) {
   return username ? `https://t.me/${username}?startapp=app` : "";
 }
 
-// --- API --------------------------------------------------------------------
-
 async function handleApi(request, env, ctx, url) {
   if (request.method !== "POST") {
     return jsonResponse({ ok: false, error: "Метод не поддерживается" }, 405);
@@ -211,8 +207,7 @@ function toPublicTx(tx) {
   };
 }
 
-// --- Хранилище --------------------------------------------------------------
-
+// В кошельках, сохранённых до появления сокровищ, нет items.
 async function loadWallet(env) {
   const stored = await env.WALLET.get(WALLET_KEY, "json");
   return {
@@ -240,8 +235,6 @@ function loadUsers(env) {
 function getEnabled(env) {
   return enabledCodes(env.EXTRA_COINS);
 }
-
-// --- Сообщение в группу -----------------------------------------------------
 
 async function sendNotification(env, tx) {
   const enabled = getEnabled(env);
@@ -337,8 +330,6 @@ function escapeMarkdown(text) {
   return String(text).replace(/[_*[\]()~`>#+\-=|{}.!\\]/g, "\\$&");
 }
 
-// --- Telegram initData ------------------------------------------------------
-
 async function verifyInitData(env, initData) {
   if (!env.BOT_TOKEN) {
     return { ok: false, error: "BOT_TOKEN не задан" };
@@ -409,8 +400,6 @@ function toHex(bytes) {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
-
-// --- Мелочи -----------------------------------------------------------------
 
 async function readJson(request) {
   try {
