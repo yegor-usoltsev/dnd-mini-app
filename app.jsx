@@ -526,8 +526,6 @@ function Avatar({ name }) {
   );
 }
 
-// --- Данные и формат --------------------------------------------------------
-
 function readDraftCoins(draft, enabled) {
   const coins = {};
   for (const code of enabled) {
@@ -540,7 +538,6 @@ function readDraftCoins(draft, enabled) {
   return coins;
 }
 
-// Превью показывает ровно введённые монеты, а не их размен.
 function previewAmount(coins, spending) {
   if (coins === null) {
     return "не число";
@@ -602,8 +599,6 @@ async function callApi(path, body) {
     return { ok: false, error: e.message || "Нет связи" };
   }
 }
-
-// --- Кнопки Telegram --------------------------------------------------------
 
 function useTelegramMainButton(config) {
   const onClickRef = useRef(config?.onClick);
